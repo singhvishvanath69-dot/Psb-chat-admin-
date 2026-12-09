@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PSB Admin</title><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#eef2f6;--p:#fff;--ink:#16202f;--mute:#6a7a90;--line:#e3e9f2;--acc:#1769d1;--g:linear-gradient(135deg,#1558b8,#2f8cff)}
+@media (prefers-color-scheme:dark){:root{--bg:#070c16;--p:#101828;--ink:#e6edf7;--mute:#8393ab;--line:#1c2840;--acc:#5aa9ff;--g:linear-gradient(135deg,#143a75,#1f62c4)}}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,textarea{font:inherit;color:inherit}.hide{display:none!important}
+.c{min-height:100vh;display:grid;place-items:center;padding:20px}
+.card{background:var(--p);border:1px solid var(--line);border-radius:22px;padding:28px;max-width:400px;width:100%;text-align:center}
+.logo{width:90px;border-radius:22px}
+.btn{background:var(--g);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer}
+.btn.o{background:none;color:var(--ink);border:1px solid var(--line)}.btn.r{background:#e53935}.btn.gr{background:#1e9e55}
+.err{color:#c0392b;font-size:13px;min-height:18px}
+header{background:var(--g);color:#fff;padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header b{flex:1;font-size:17px;min-width:120px}header button{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:10px;padding:8px 11px;cursor:pointer}
+header button.on{background:#fff;color:#1558b8}header i{font-style:normal;background:#e53935;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
+main{max-width:900px;margin:0 auto;padding:12px}
+input.f,textarea.f{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--p);margin-bottom:8px}
+.row{display:flex;align-items:center;gap:10px;background:var(--p);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;flex-wrap:wrap}
+.row .t{flex:1;min-width:160px}.row .t b,.row .t span{display:block}.row span,.mut{color:var(--mute);font-size:13px}
+.row button.i{border:0;border-radius:10px;padding:9px 12px;cursor:pointer;background:var(--bg);font-size:16px}
+.row img{max-width:120px;border-radius:8px;cursor:zoom-in}
+.warn{color:#c0392b;font-weight:700;font-size:13px}
+h3{margin:14px 0 8px}
+.call{position:fixed;inset:0;background:#05080f;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;color:#fff}
+.call video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.call .i{position:absolute;top:40px;text-align:center;text-shadow:0 1px 6px #000}
+.call button{position:relative;margin:0 0 40px;width:64px;height:64px;border-radius:50%;border:0;background:#e53935;color:#fff;font-size:26px;cursor:pointer}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:grid;place-items:center;z-index:12}.lb img{max-width:94%;max-height:94%}
+</style></head><body>
+<div id="login" class="c"><div class="card"><img class="logo" src="icon-192.png" alt=""><h1>PSB Admin</h1><p class="mut">सिर्फ़ एडमिन के लिए</p><p id="err" class="err"></p><button id="g" class="btn">Google से लॉगिन</button></div></div>
+<div id="denied" class="c hide"><div class="card"><h2>आप एडमिन नहीं हैं</h2><p class="mut">Firebase Console में Firestore खोलें, collection <b>admins</b> बनाएं और Document ID में ये UID डालें:</p><p><b id="uid" style="word-break:break-all"></b></p><button id="out1" class="btn o">लॉग आउट</button></div></div>
+<div id="app" class="hide">
+<header><b id="cnt">PSB Admin</b>
+<button data-t="u" class="on">यूज़र</button><button data-t="p">पेमेंट<i id="bp" class="hide"></i></button><button data-t="b">बिज़नेस<i id="bb" class="hide"></i></button><button data-t="r">रिपोर्ट</button><button data-t="s">सेटिंग</button><button id="out2">लॉग आउट</button></header>
+<main><input id="q" class="f" placeholder="नाम या मोबाइल नंबर से खोजो…"><div id="list"></div></main></div>
+<div id="call" class="call hide"><video id="rv" autoplay playsinline></video><div class="i"><h2 id="cn"></h2><span id="cs"></span></div><button id="end">📵</button></div>
+<div id="lb" class="lb hide"><img id="lbi" alt=""></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, collection, onSnapshot, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app = initializeApp({ apiKey: "AIzaSyCkblGm-Esda5VbOZYkpQpHsBePhxen8hk", authDomain: "psb-chtting.firebaseapp.com", projectId: "psb-chtting", storageBucket: "psb-chtting.firebasestorage.app", messagingSenderId: "689058791105", appId: "1:689058791105:web:e8a528524c004546415e40" });
+const auth = getAuth(app), db = getFirestore(app), $ = id => document.getElementById(id);
+const show = k => ["login", "denied", "app"].forEach(x => $(x).classList.toggle("hide", x !== k));
+const mk = (t, p = {}, ...k) => { const e = document.createElement(t); Object.assign(e, p); k.forEach(x => e.append(x)); return e; };
+const rs = p => "₹" + ((p || 0) / 100).toFixed(2), tm = x => x?.toDate ? x.toDate().toLocaleString("hi-IN") : "";
+let me = null, users = [], reports = [], pays = [], reqs = [], bizs = [], wallets = {}, subs = {}, cfg = {}, tab = "u", started = false, draft = [];
+$("g").onclick = async () => { try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { $("err").textContent = e.code || e.message; } };
+$("out1").onclick = $("out2").onclick = () => signOut(auth);
+$("lb").onclick = () => $("lb").classList.add("hide");
+onAuthStateChanged(auth, async u => {
+  if (!u) { me = null; return show("login"); }
+  me = u; let ok = u.email === "singhvishvanath69@gmail.com" && u.emailVerified; if (!ok) try { ok = (await getDoc(doc(db, "admins", u.uid))).exists(); } catch (e) {}
+  if (!ok) { $("uid").textContent = u.uid; return show("denied"); }
+  show("app"); start();
+});
+const name = id => users.find(u => u.uid === id)?.name || id.slice(0, 6);
+const sorted = (a, k = "at") => a.sort((x, y) => (y[k]?.toMillis?.() || 0) - (x[k]?.toMillis?.() || 0));
+function start() {
+  if (started) return; started = true;
+  const L = (c, f) => onSnapshot(collection(db, c), s => { f(s); badges(); render(); }, e => { $("list").textContent = c + " लोड नहीं हुआ: " + e.code; });
+  L("users", s => users = s.docs.map(d => d.data()).sort((a, b) => (a.name || "").localeCompare(b.name || "")));
+  L("reports", s => reports = sorted(s.docs.map(d => d.data())));
+  L("payments", s => pays = sorted(s.docs.map(d => ({ id: d.id, ...d.data() }))));
+  L("bizReq", s => reqs = sorted(s.docs.map(d => ({ id: d.id, ...d.data() }))));
+  L("biz", s => bizs = s.docs.map(d => ({ id: d.id, ...d.data() })));
+  L("wallets", s => { wallets = {}; s.docs.forEach(d => wallets[d.id] = d.data()); });
+  L("subs", s => { subs = {}; s.docs.forEach(d => subs[d.id] = d.data()); });
+  onSnapshot(doc(db, "config", "app"), s => { cfg = s.data() || {}; if (!draft.length) draft = JSON.parse(JSON.stringify(cfg.plans || [])); render(); }, () => {});
+}
+function badges() {
+  const p = pays.filter(x => x.status === "pending").length, b = reqs.filter(x => x.status === "pending").length;
+  $("bp").textContent = p; $("bp").classList.toggle("hide", !p); $("bb").textContent = b; $("bb").classList.toggle("hide", !b);
+}
+document.querySelectorAll("header [data-t]").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll("header [data-t]").forEach(x => x.classList.toggle("on", x === b)); $("q").classList.toggle("hide", tab !== "u"); render(); });
+$("q").oninput = render;
+const row = (title, sub, ...btns) => mk("div", { className: "row" }, mk("div", { className: "t" }, mk("b", { textContent: title }), mk("span", { style: "white-space:pre-wrap", textContent: sub })), ...btns);
+function render() {
+  const l = $("list"); l.innerHTML = "";
+  if (tab === "u") return renderUsers(l);
+  if (tab === "p") return renderPays(l);
+  if (tab === "b") return renderBiz(l);
+  if (tab === "s") return renderSettings(l);
+  $("cnt").textContent = reports.length + " रिपोर्ट";
+  reports.forEach(r => l.append(row(name(r.by) + " → " + name(r.against), tm(r.at))));
+  if (!reports.length) l.textContent = "कोई रिपोर्ट नहीं।";
+}
+function renderUsers(l) {
+  const q = $("q").value.trim().toLowerCase(), list = users.filter(u => !q || (u.name || "").toLowerCase().includes(q) || (u.phone || "").includes(q));
+  $("cnt").textContent = users.length + " यूज़र" + (q ? " (" + list.length + " मिले)" : "");
+  list.forEach(u => {
+    const plus = (subs[u.uid]?.until || 0) > Date.now(), biz = bizs.find(b => b.id === u.uid);
+    const a = mk("button", { className: "i", title: "ऑडियो कॉल", textContent: "📞", onclick: () => startCall(u, "audio") }), v = mk("button", { className: "i", title: "वीडियो कॉल", textContent: "🎥", onclick: () => startCall(u, "video") });
+    l.append(row((plus ? "⭐ " : "") + (biz?.approved ? "🏢 " : "") + (u.name || "(बिना नाम)"), "+91 " + (u.phone || "—") + (biz?.approved ? " • बैलेंस " + rs(wallets[u.uid]?.balance) : ""), a, v));
+  });
+  if (!list.length) l.textContent = "कोई यूज़र नहीं मिला।";
+}
+function renderPays(l) {
+  $("cnt").textContent = pays.filter(p => p.status === "pending").length + " पेमेंट जाँच में";
+  pays.slice(0, 60).forEach(p => {
+    const plan = (cfg.plans || []).find(x => x.id === p.planId), bad = p.kind === "plan" && plan && plan.price !== p.amount;
+    const d = row((p.name || "") + " • +91 " + (p.phone || ""), (p.kind === "plan" ? "प्लान: " + (p.planName || "") + " (" + p.days + " दिन)" : "वॉलेट रिचार्ज") + " • ₹" + p.amount + "\nUTR: " + p.utr + "\n" + tm(p.at) + " • " + ({ pending: "⏳ जाँच में", approved: "✅ मंज़ूर", rejected: "❌ रद्द" }[p.status]) + (p.warn ? "\n⚠️ " + p.warn : ""));
+    if (bad) d.append(mk("div", { className: "warn", textContent: "⚠️ राशि मेल नहीं खाती: प्लान ₹" + plan.price + ", यूज़र ने ₹" + p.amount + " लिखा" }));
+    if (p.shot) d.append(mk("img", { src: p.shot, alt: "", onclick: () => { $("lbi").src = p.shot; $("lb").classList.remove("hide"); } }));
+    if (p.status === "pending") d.append(mk("button", { className: "btn gr", textContent: "✅ मंज़ूर", onclick: () => approvePay(p) }), mk("button", { className: "btn r", textContent: "❌ रद्द", onclick: () => rejectPay(p) }));
+    l.append(d);
+  });
+  if (!pays.length) l.textContent = "अभी कोई पेमेंट रिक्वेस्ट नहीं।";
+}
+async function approvePay(p) {
+  if (!confirm("अपने बैंक/UPI में UTR " + p.utr + " पर ₹" + p.amount + " आया है? मंज़ूर करें?")) return;
+  try {
+    const b = writeBatch(db);
+    b.update(doc(db, "payments", p.id), { status: "approved", warn: "", reviewedAt: serverTimestamp() });
+    if (p.kind === "plan") {
+      const cur = (await getDoc(doc(db, "subs", p.uid))).data(), base = Math.max(Date.now(), cur?.until || 0);
+      b.set(doc(db, "subs", p.uid), { planId: p.planId, planName: p.planName, until: base + p.days * 86400000, at: serverTimestamp() }, { merge: true });
+    } else b.set(doc(db, "wallets", p.uid), { balance: increment(Math.round(p.amount * 100)), topped: increment(Math.round(p.amount * 100)) }, { merge: true });
+    await b.commit();
+  } catch (e) { alert("नहीं हुआ: " + (e.code || e.message)); }
+}
+async function rejectPay(p) {
+  const w = prompt("यूज़र को दिखने वाली वार्निंग/कारण लिखें:", cfg.warn || "भुगतान नहीं मिला। गलत UTR या स्क्रीनशॉट डालना नियमों के खिलाफ है।");
+  if (w === null) return;
+  try { await updateDoc(doc(db, "payments", p.id), { status: "rejected", warn: w, reviewedAt: serverTimestamp() }); } catch (e) { alert("नहीं हुआ: " + (e.code || e.message)); }
+}
+const rkey = () => Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join("");
+function renderBiz(l) {
+  const pend = reqs.filter(r => r.status === "pending");
+  $("cnt").textContent = pend.length + " बिज़नेस रिक्वेस्ट";
+  l.append(mk("h3", { textContent: "नई रिक्वेस्ट" }));
+  pend.forEach(r => l.append(row(r.bizName + " • " + r.name, "+91 " + r.phone + " • API: " + (r.wantApi ? "चाहिए" : "नहीं") + "\n" + tm(r.at),
+    mk("button", { className: "btn gr", textContent: "✅ मंज़ूर", onclick: async () => {
+      try { const b = writeBatch(db);
+        b.update(doc(db, "bizReq", r.id), { status: "approved", warn: "" });
+        b.set(doc(db, "biz", r.id), { approved: true, bizName: r.bizName, apiApproved: !!r.wantApi, apiKey: r.wantApi ? rkey() : "", at: serverTimestamp() });
+        b.set(doc(db, "wallets", r.id), { balance: increment(0), spent: increment(0) }, { merge: true });
+        await b.commit(); } catch (e) { alert("नहीं हुआ: " + (e.code || e.message)); } } }),
+    mk("button", { className: "btn r", textContent: "❌ रद्द", onclick: async () => { const w = prompt("वार्निंग/कारण:", cfg.warn || ""); if (w !== null) updateDoc(doc(db, "bizReq", r.id), { status: "rejected", warn: w }).catch(e => alert(e.code)); } }))));
+  if (!pend.length) l.append(mk("p", { className: "mut", textContent: "कोई नई रिक्वेस्ट नहीं।" }));
+  l.append(mk("h3", { textContent: "बिज़नेस अकाउंट" }));
+  bizs.forEach(b => {
+    const w = wallets[b.id] || {};
+    l.append(row((b.approved ? "🏢 " : "⛔ ") + b.bizName + " • " + name(b.id), "बैलेंस " + rs(w.balance) + " • खर्च " + rs(w.spent) + " • रिचार्ज " + rs(w.topped) + "\nAPI: " + (b.apiApproved ? "चालू • " + b.apiKey : "बंद"),
+      mk("button", { className: "btn o", textContent: b.approved ? "बंद करो" : "चालू करो", onclick: () => updateDoc(doc(db, "biz", b.id), { approved: !b.approved }).catch(e => alert(e.code)) }),
+      mk("button", { className: "btn o", textContent: b.apiApproved ? "API बंद" : "API दो", onclick: () => updateDoc(doc(db, "biz", b.id), b.apiApproved ? { apiApproved: false } : { apiApproved: true, apiKey: b.apiKey || rkey() }).catch(e => alert(e.code)) }),
+      mk("button", { className: "btn o", textContent: "बैलेंस ±", onclick: () => { const a = prompt("राशि (₹) जोड़ने के लिए + या घटाने के लिए − (जैसे 100 या -50):"); const n = Math.round(parseFloat(a) * 100); if (n) setDoc(doc(db, "wallets", b.id), { balance: increment(n) }, { merge: true }).catch(e => alert(e.code)); } })));
+  });
+  if (!bizs.length) l.append(mk("p", { className: "mut", textContent: "अभी कोई बिज़नेस अकाउंट नहीं।" }));
+}
+function renderSettings(l) {
+  $("cnt").textContent = "सेटिंग";
+  const f = (ph, v, extra = {}) => mk("input", { className: "f", placeholder: ph, value: v ?? "", ...extra });
+  const upi = f("UPI ID (जैसे name@bank)", cfg.upi), upn = f("UPI पर दिखने वाला नाम", cfg.upiName), pm = f("हर बिज़नेस मैसेज की कीमत (₹, जैसे 0.50)", cfg.perMsg != null ? cfg.perMsg / 100 : "", { inputMode: "decimal" }), pd = f("फोटो/वॉइस/फ़ाइल पर अतिरिक्त कीमत (₹)", cfg.perMedia != null ? cfg.perMedia / 100 : "", { inputMode: "decimal" });
+  const warn = mk("textarea", { className: "f", rows: 3, placeholder: "रद्द होने पर यूज़र को दिखने वाली डिफ़ॉल्ट वार्निंग", value: cfg.warn || "" });
+  l.append(mk("h3", { textContent: "भुगतान" }), upi, upn, mk("h3", { textContent: "बिज़नेस मैसेज की कीमत" }), pm, pd, mk("h3", { textContent: "डिफ़ॉल्ट वार्निंग" }), warn, mk("h3", { textContent: "PSB Plus प्लान" }));
+  const box = mk("div"); l.append(box);
+  const drawP = () => { box.innerHTML = ""; draft.forEach((p, i) => {
+    const n = f("प्लान का नाम", p.name, { oninput: e => p.name = e.target.value }), pr = f("कीमत (₹)", p.price, { inputMode: "numeric", oninput: e => p.price = +e.target.value }), dy = f("कितने दिन", p.days, { inputMode: "numeric", oninput: e => p.days = +e.target.value }), ds = f("छोटा विवरण", p.desc, { oninput: e => p.desc = e.target.value });
+    box.append(mk("div", { className: "row", style: "display:block" }, n, pr, dy, ds, mk("button", { className: "btn r", textContent: "हटाओ", onclick: () => { draft.splice(i, 1); drawP(); } })));
+  }); };
+  drawP();
+  l.append(mk("button", { className: "btn o", style: "margin:6px 8px 12px 0", textContent: "+ नया प्लान", onclick: () => { draft.push({ id: "p" + Date.now(), name: "", price: 99, days: 30, desc: "" }); drawP(); } }),
+    mk("button", { className: "btn", textContent: "सेव करो", onclick: async () => {
+      const plans = draft.filter(p => p.name && p.price > 0 && p.days > 0).map(p => ({ id: p.id, name: p.name.trim(), price: Math.round(+p.price), days: Math.round(+p.days), desc: (p.desc || "").trim() }));
+      try { await setDoc(doc(db, "config", "app"), { upi: upi.value.trim(), upiName: upn.value.trim(), perMsg: Math.round(parseFloat(pm.value || 0) * 100), perMedia: Math.round(parseFloat(pd.value || 0) * 100), warn: warn.value.trim(), plans }); alert("सेव हो गया।"); }
+      catch (e) { alert("नहीं हुआ: " + (e.code || e.message)); }
+    } }));
+}
+// ---------- कॉल ----------
+const ICE = { iceCandidatePoolSize: 4, iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
+let pc = null, st = null, ref = null, subsC = [], pend = [], timer = null;
+function endUI() { subsC.forEach(f => f()); subsC = []; clearTimeout(timer); if (pc) { try { pc.close(); } catch (e) {} } pc = null; st && st.getTracks().forEach(t => t.stop()); st = null; $("rv").srcObject = null; $("call").classList.add("hide"); pend = []; ref = null; }
+async function hang() { const r = ref; endUI(); r && updateDoc(r, { status: "ended" }).catch(() => {}); }
+$("end").onclick = hang;
+async function startCall(u, type) {
+  if (pc) return;
+  if (!navigator.mediaDevices || !window.RTCPeerConnection) return alert("इस ब्राउज़र में कॉल सपोर्ट नहीं है।");
+  try {
+    ref = doc(collection(db, "calls"));
+    st = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === "video" });
+    pc = new RTCPeerConnection(ICE); st.getTracks().forEach(t => pc.addTrack(t, st));
+    pc.ontrack = e => { $("rv").srcObject = e.streams[0]; };
+    pc.onicecandidate = e => e.candidate && ref && addDoc(collection(db, "calls", ref.id, "cands"), { by: me.uid, c: JSON.stringify(e.candidate) }).catch(() => {});
+    pc.onconnectionstatechange = () => { if (pc?.connectionState === "connected") $("cs").textContent = "जुड़ गए"; else if (pc?.connectionState === "failed") hang(); };
+    $("cn").textContent = u.name; $("cs").textContent = "कॉल हो रही है…"; $("call").classList.remove("hide");
+    const off = await pc.createOffer(); await pc.setLocalDescription(off);
+    await setDoc(ref, { from: me.uid, to: u.uid, fromName: "PSB Admin", type, status: "ringing", offer: { type: off.type, sdp: off.sdp }, at: serverTimestamp() });
+    subsC.push(onSnapshot(collection(db, "calls", ref.id, "cands"), s => s.docChanges().forEach(ch => {
+      if (ch.type !== "added" || !pc) return; const d = ch.doc.data(); if (d.by === me.uid) return;
+      const c = JSON.parse(d.c); pc.remoteDescription ? pc.addIceCandidate(c).catch(() => {}) : pend.push(c);
+    }), () => {}));
+    subsC.push(onSnapshot(ref, async s => {
+      const d = s.data(); if (!d || !pc) return;
+      if (d.answer && !pc.currentRemoteDescription) { await pc.setRemoteDescription(d.answer); pend.forEach(c => pc.addIceCandidate(c).catch(() => {})); pend = []; }
+      if (d.status === "declined" || d.status === "ended") endUI();
+    }, () => {}));
+    timer = setTimeout(() => { if (pc && !pc.currentRemoteDescription) hang(); }, 45000);
+  } catch (e) { alert("कॉल नहीं लगी: " + (e.message || e.code)); endUI(); }
+}
+</script></body></html>
